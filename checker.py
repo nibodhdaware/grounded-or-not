@@ -3,29 +3,51 @@
 import argparse
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 EXAMPLES = Path(__file__).parent / "examples"
-# Split conjunctions only when the next clause appears to have its own verb.
-BOUNDARY = re.compile(
-    r"[.!?]+(?=\s|$)|[;\n]+|,?\s+(?:and|but)\s+"
-    r"(?=(?:[\w'-]+\s+){1,4}(?:are|is|can|must|will|take|include|receive|pay)\b)",
+SENTENCE = re.compile(r"[.!?]+(?=\s|$)|\n\s*\n")
+CONDITION = re.compile(r"\b(?:if|unless|only|when|except|provided|subject to)\b", re.I)
+# Look for a new subject and a common policy verb after a conjunction.
+CLAUSE = re.compile(
+    r"[;\n]+|,?\s+(?:and|but)\s+(?=(?:[\w'-]+\s+){1,4}"
+    r"(?:are|is|can|must|will|takes?|includes?|receives?|pays?|costs?|ships?|applies|apply)\b)",
     re.I,
 )
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-TOKEN = re.compile(r"\d+(?:[.,]\d+)*|\w+|[^\w\s,]", re.UNICODE)
+NUMBER = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+TOKEN = re.compile(NUMBER.pattern + r"|\w+|[^\w\s,]")
+SMALL = (
+    "zero one two three four five six seven eight nine ten eleven twelve "
+    "thirteen fourteen fifteen sixteen seventeen eighteen nineteen"
+).split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = {word: str(i) for i, word in enumerate(SMALL)}
+NUMBER_WORDS.update({word: str(i * 10) for i, word in enumerate(TENS, 2)})
 COMMON = set("a an the is are be can must will not to for of in within and".split())
 
 
 def claims(text):
-    return [part.strip() for part in BOUNDARY.split(text) if part.strip()]
+    result = []
+    for sentence in SENTENCE.split(text):
+        # Splitting a conditional can turn a limited benefit into a blanket promise.
+        parts = [sentence] if CONDITION.search(sentence) else CLAUSE.split(sentence)
+        result.extend(part.strip() for part in parts if part.strip())
+    return result
+
+
+def normalize_number(token):
+    if not NUMBER.fullmatch(token):
+        return NUMBER_WORDS.get(token, token)
+    value = format(Decimal(token.replace(",", "")), "f")
+    return value.rstrip("0").rstrip(".") if "." in value else value
 
 
 def tokens(text):
     text = text.strip().rstrip(".!?;").casefold().replace("’", "'")
     text = text.replace("can't", "can not").replace("won't", "will not")
     text = text.replace("n't", " not").replace("cannot", "can not")
-    return [t for t in TOKEN.findall(text) if t not in {"a", "an", "the"}]
+    return [normalize_number(t) for t in TOKEN.findall(text) if t not in {"a", "an", "the"}]
 
 
 def conflict(left, right):
@@ -45,12 +67,12 @@ def judge(claim, passages):
     terms = set(words) - COMMON
     best_score, closest = 0, None
     contradiction = None
-    for passage, other in passages:
-        if words and words == other:
-            return "SUPPORTED", passage, "Matching wording"
-        if reason := conflict(words, other):
+    for passage, reference_tokens in passages:
+        if words and words == reference_tokens:
+            return "SUPPORTED", passage, "Matching normalized wording"
+        if reason := conflict(words, reference_tokens):
             contradiction = ("CONTRADICTED", passage, reason)
-        candidates = set(other) - COMMON
+        candidates = set(reference_tokens) - COMMON
         overlap = terms & candidates
         if overlap:
             score = len(overlap) / len(terms | candidates)
@@ -73,7 +95,10 @@ def check(reference, answer, required=()):
         results.append(dict(claim=claim, verdict=verdict, evidence=evidence, reason=reason))
         if verdict == "SUPPORTED":
             covered.add(tuple(tokens(claim)))
-    missing = [fact for fact in required if tuple(tokens(fact)) not in covered]
+    missing = [
+        fact for fact in required
+        if any(tuple(tokens(part)) not in covered for part in claims(fact))
+    ]
     return {"claims": results, "missing": missing}
 
 
@@ -88,7 +113,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path, nargs="?")
     parser.add_argument("answer", type=Path, nargs="?")
-    parser.add_argument("--demo", action="store_true", help="run the five examples")
+    parser.add_argument("--demo", action="store_true", help="run the examples")
     parser.add_argument("--require", action="append", default=[], help="one required fact (repeatable)")
     args = parser.parse_args()
     try:

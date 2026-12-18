@@ -1,7 +1,7 @@
 [
   {
     "name": "Supported",
-    "answer": "Returns are accepted within 30 days.",
+    "answer": "Returns are accepted within thirty days.",
     "expected": ["SUPPORTED"]
   },
   {
@@ -22,6 +22,11 @@
   {
     "name": "Off topic",
     "answer": "The café opens at noon.",
+    "expected": ["UNSUPPORTED"]
+  },
+  {
+    "name": "Dropped condition",
+    "answer": "Customers receive a prepaid label.",
     "expected": ["UNSUPPORTED"]
   }
 ]
