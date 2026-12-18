@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Supported",
+    "answer": "Returns are accepted within 30 days.",
+    "expected": ["SUPPORTED"]
+  },
+  {
+    "name": "Unsupported",
+    "answer": "Customers receive a tracking link for returns.",
+    "expected": ["UNSUPPORTED"]
+  },
+  {
+    "name": "Mixed",
+    "answer": "Returns are accepted within 30 days, and refunds include a $10 bonus.",
+    "expected": ["SUPPORTED", "UNSUPPORTED"]
+  },
+  {
+    "name": "Contradiction",
+    "answer": "Refunds take 2 business days. Gift cards are refundable.",
+    "expected": ["CONTRADICTED", "CONTRADICTED"]
+  },
+  {
+    "name": "Off topic",
+    "answer": "The café opens at noon.",
+    "expected": ["UNSUPPORTED"]
+  }
+]
