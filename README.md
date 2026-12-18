@@ -2,7 +2,11 @@
 
 Check a support answer against a short policy. The checker runs locally with Python 3.10+ and the standard library. It needs no keys or downloads.
 
-## Run
+[Try the live Streamlit demo](https://nibodhdaware.github.io/grounded-or-not/)
+
+Choose an example or edit either text box, then click outside the box to refresh the verdicts. Expand **Required facts** to check for omissions. GitHub Pages serves the app using Stlite, which downloads Python on the first visit and runs the checker in your browser.
+
+## Run the CLI
 
 Run all six fictional store examples from the repository root.
 
@@ -59,9 +63,16 @@ The checker normalizes case, spacing, articles, common negative contractions, si
 
 Exact matches take priority. For unsupported claims, `evidence` shows the passage with the largest fraction of shared content tokens across both token sets (Jaccard similarity), or `null` for zero overlap. This helps reviewers see why a related sentence failed to establish a claim.
 
+## Run the optional Streamlit app locally
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run streamlit_app.py
+```
+
 ## Tests
 
-Only the test suite needs pytest.
+Install the optional Streamlit dependency above to include the UI tests. The CLI tests need only pytest.
 
 ```sh
 python -m pip install -r requirements-dev.txt
